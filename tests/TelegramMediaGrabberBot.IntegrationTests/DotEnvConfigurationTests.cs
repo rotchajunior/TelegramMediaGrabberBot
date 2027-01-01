@@ -11,6 +11,7 @@ public class DotEnvConfigurationTests
         Dictionary<string, string?> originalValues = new(StringComparer.Ordinal)
         {
             ["TELEGRAM_BOT_TOKEN"] = Environment.GetEnvironmentVariable("TELEGRAM_BOT_TOKEN"),
+            ["ALLOWED_CHAT_IDS"] = Environment.GetEnvironmentVariable("ALLOWED_CHAT_IDS"),
             ["BLUESKY_USERNAME"] = Environment.GetEnvironmentVariable("BLUESKY_USERNAME"),
             ["BLUESKY_PASSWORD"] = Environment.GetEnvironmentVariable("BLUESKY_PASSWORD")
         };
@@ -20,6 +21,7 @@ public class DotEnvConfigurationTests
         File.WriteAllLines(envFile,
         [
             "TELEGRAM_BOT_TOKEN=test-token",
+            "ALLOWED_CHAT_IDS=-1001234567890, -1009876543210",
             "BLUESKY_USERNAME=test-bluesky-user",
             "BLUESKY_PASSWORD='test=bluesky$pass'"
         ]);
@@ -38,6 +40,7 @@ public class DotEnvConfigurationTests
             AppSettings settings = AppSettingsLoader.Load(configuration);
 
             Assert.Equal("test-token", settings.TelegramBotConfig?.BotToken);
+            Assert.Equal([-1001234567890L, -1009876543210L], settings.AllowedChatIds);
             Assert.Equal("test-bluesky-user", settings.BlueSkyAuth?.UserName);
             Assert.Equal("test=bluesky$pass", settings.BlueSkyAuth?.Password);
         }

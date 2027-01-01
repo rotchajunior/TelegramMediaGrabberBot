@@ -1,4 +1,5 @@
 using Telegram.Bot;
+using TelegramMediaGrabberBot.Config;
 using TelegramMediaGrabberBot.Telegram.Abstract;
 
 namespace TelegramMediaGrabberBot.Telegram;
@@ -7,7 +8,8 @@ namespace TelegramMediaGrabberBot.Telegram;
 public class TelegramReceiverService(
     ITelegramBotClient botClient,
     TelegramUpdateHandler updateHandler,
-    ILogger<ReceiverServiceBase<TelegramUpdateHandler>> logger)
-    : ReceiverServiceBase<TelegramUpdateHandler>(botClient, updateHandler, logger)
+    ILogger<ReceiverServiceBase<TelegramUpdateHandler>> logger,
+    AppSettings appSettings)
+    : ReceiverServiceBase<TelegramUpdateHandler>(botClient, updateHandler, logger, appSettings)
 {
 }

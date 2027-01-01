@@ -28,7 +28,7 @@ public class XScraper(IHttpClientFactory httpClientFactory, ILoggerFactory logge
         try
         {
             using HttpClient client = _httpClientFactory.CreateClient("default");
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("TelegramMediaGrabberBot");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("PunkDoBem");
 
             FxApiResponse? response = await client.GetFromJsonAsync(apiUrl, FxApiJsonContext.Default.FxApiResponse);
 

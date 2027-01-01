@@ -1,11 +1,15 @@
 services:
   bot:
-    image: ghcr.io/vinimk/telegrammediagrabberbot:latest
+    container_name: punk-do-bem
+    image: ghcr.io/rotchajunior/telegrammediagrabberbot:latest
+    build:
+      context: .
+      target: final
     env_file:
       - .env
     restart: unless-stopped
     volumes:
-      - telegram-media-grabber-data:/app/data
+      - punk-do-bem-data:/app/data
 
 volumes:
-  telegram-media-grabber-data:
+  punk-do-bem-data:

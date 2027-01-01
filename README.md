@@ -1,6 +1,6 @@
-# TelegramMediaGrabberBot
+# PunkDoBem
 
-TelegramMediaGrabberBot downloads posts and media from supported providers and sends the content directly into Telegram chats or groups. It also improves delivery for providers whose native previews are broken or incomplete.
+PunkDoBem downloads posts and media from supported providers and sends the content directly into Telegram chats or groups. It also improves delivery for providers whose native previews are broken or incomplete.
 This project is configured to run in Docker, which provides yt-dlp and FFmpeg. The current default download routes use yt-dlp; gallery-dl remains in the image and codebase for future or specialized routing.
 
 ## Documentation
@@ -54,7 +54,7 @@ docker compose down
 If you do not want to use Docker Compose, run the image directly while providing `.env`:
 
 ```powershell
-docker run -d --name telegram-media-grabber --restart unless-stopped --env-file .env ghcr.io/vinimk/telegrammediagrabberbot:latest
+docker run -d --name punk-do-bem --restart unless-stopped --env-file .env ghcr.io/rotchajunior/telegrammediagrabberbot:latest
 ```
 
 If the package is private, authenticate before pulling:
@@ -69,7 +69,7 @@ To build the image locally instead:
 
 ```powershell
 docker build --target final -t telegram-media-grabber:local .
-docker run -d --name telegram-media-grabber --restart unless-stopped --env-file .env telegram-media-grabber:local
+docker run -d --name punk-do-bem --restart unless-stopped --env-file .env telegram-media-grabber:local
 ```
 
 To build and push a multi-architecture image for supported platforms, use Docker Buildx:

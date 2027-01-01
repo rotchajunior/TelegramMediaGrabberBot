@@ -26,7 +26,7 @@ Docker Compose reads `.env` and mounts persistent data at `/app/data`.
 ## Docker run
 
 ```powershell
-docker run -d --name telegram-media-grabber --restart unless-stopped --env-file .env ghcr.io/vinimk/telegrammediagrabberbot:latest
+docker run -d --name punk-do-bem --restart unless-stopped --env-file .env ghcr.io/rotchajunior/telegrammediagrabberbot:latest
 ```
 
 For private package access:
@@ -39,7 +39,7 @@ docker login ghcr.io
 
 ```powershell
 docker build --target final -t telegram-media-grabber:local .
-docker run -d --name telegram-media-grabber --restart unless-stopped --env-file .env telegram-media-grabber:local
+docker run -d --name punk-do-bem --restart unless-stopped --env-file .env telegram-media-grabber:local
 ```
 
 For a multi-architecture image:

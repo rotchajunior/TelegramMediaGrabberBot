@@ -4,6 +4,7 @@ using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
 using TelegramMediaGrabberBot.Config;
 using TelegramMediaGrabberBot.Scrapers;
 
@@ -14,6 +15,7 @@ public partial class TelegramUpdateHandler : IUpdateHandler
     private readonly ILogger<TelegramUpdateHandler> _logger;
     private readonly Scraper _scraper;
     private readonly IReadOnlyList<string> _supportedWebSites;
+    private readonly HashSet<long> _allowedChatIds;
 
     public TelegramUpdateHandler(ILogger<TelegramUpdateHandler> logger, AppSettings appSettings,
         Scraper scraper)
@@ -22,13 +24,37 @@ public partial class TelegramUpdateHandler : IUpdateHandler
         _logger = logger;
         _scraper = scraper;
         _supportedWebSites = appSettings.SupportedWebSites ?? [];
+        _allowedChatIds = [.. appSettings.AllowedChatIds ?? []];
     }
 
     public Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
     {
-        if (update.Message is { Text: { } text } message)
+        if (update.MyChatMember is { } myChatMember)
         {
-            DispatchMessage(botClient, message, text, cancellationToken);
+            HandleMyChatMember(botClient, myChatMember, cancellationToken);
+            return Task.CompletedTask;
+        }
+
+        if (update.Message is { } message)
+        {
+            if (!IsAuthorizedGroup(message.Chat))
+            {
+                _logger.LogInformation(
+                    "Ignoring Telegram message {MessageId} from unauthorized chat {ChatId} ({ChatType})",
+                    message.MessageId, message.Chat.Id, message.Chat.Type);
+
+                if (message.Chat.Type is ChatType.Group or ChatType.Supergroup)
+                {
+                    _ = LeaveUnauthorizedChatAsync(botClient, message.Chat, cancellationToken);
+                }
+
+                return Task.CompletedTask;
+            }
+
+            if (message.Text is { } text)
+            {
+                DispatchMessage(botClient, message, text, cancellationToken);
+            }
         }
 
         return Task.CompletedTask;
@@ -62,7 +88,7 @@ public partial class TelegramUpdateHandler : IUpdateHandler
     }
 
     // Starts the work for each message without awaiting it, so the receiver can pick up the next
-    // update right away. The started tasks log their own failures (see HandleAcendeCommandAsync and
+    // update right away. The started tasks log their own failures (see HandleCommandAsync and
     // TelegramMessageProcessor.ProcessMessage). The try/catch below only covers the synchronous
     // dispatch (URL parsing and task start-up), not the background work.
     private void DispatchMessage(ITelegramBotClient botClient, Message message, string text,
@@ -70,7 +96,7 @@ public partial class TelegramUpdateHandler : IUpdateHandler
     {
         try
         {
-            _ = HandleAcendeCommandAsync(botClient, message, text, cancellationToken);
+            _ = HandleCommandAsync(botClient, message, text, cancellationToken);
 
             foreach (Match match in UrlRegex().Matches(text))
             {
@@ -95,24 +121,37 @@ public partial class TelegramUpdateHandler : IUpdateHandler
         }
     }
 
-    private async Task HandleAcendeCommandAsync(ITelegramBotClient botClient, Message message,
+    private async Task HandleCommandAsync(ITelegramBotClient botClient, Message message,
         string text, CancellationToken cancellationToken)
     {
-        if (text.Split('@', 2)[0] != "/acende")
-        {
-            return;
-        }
+        string command = text.Split('@', 2)[0];
 
         try
         {
-            await SendRojaoAsync(botClient, message, cancellationToken);
+            switch (command)
+            {
+                case "/acende":
+                    await SendRojaoAsync(botClient, message, cancellationToken);
+                    break;
+
+                case "/crise":
+                    int? threadId = message.IsTopicMessage && message.MessageThreadId is > 0
+                        ? message.MessageThreadId
+                        : null;
+                    _ = await botClient.SendMessage(
+                        message.Chat,
+                        "apenas isso não marginais",
+                        messageThreadId: threadId,
+                        cancellationToken: cancellationToken);
+                    break;
+            }
         }
         catch (Exception exception) when (
             exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogError(exception,
-                "Failed to handle /acende command for Telegram message {MessageId} in chat {ChatId}",
-                message.MessageId, message.Chat.Id);
+                "Failed to handle {Command} command for Telegram message {MessageId} in chat {ChatId}",
+                command, message.MessageId, message.Chat.Id);
         }
     }
 
@@ -133,6 +172,56 @@ public partial class TelegramUpdateHandler : IUpdateHandler
         if (delayMilliseconds > 0)
         {
             await Task.Delay(delayMilliseconds, cancellationToken);
+        }
+    }
+
+    private bool IsAuthorizedGroup(Chat chat)
+    {
+        return chat.Type is ChatType.Group or ChatType.Supergroup &&
+               _allowedChatIds.Contains(chat.Id);
+    }
+
+    private void HandleMyChatMember(ITelegramBotClient botClient, ChatMemberUpdated myChatMember,
+        CancellationToken cancellationToken)
+    {
+        if (myChatMember.Chat.Type is not (ChatType.Group or ChatType.Supergroup or ChatType.Channel))
+        {
+            return;
+        }
+
+        if (myChatMember.NewChatMember.Status is not (
+            ChatMemberStatus.Member or ChatMemberStatus.Administrator or ChatMemberStatus.Restricted))
+        {
+            return;
+        }
+
+        if (IsAuthorizedGroup(myChatMember.Chat))
+        {
+            _logger.LogInformation(
+                "Bot membership updated in authorized group {ChatId} ({ChatTitle})",
+                myChatMember.Chat.Id, myChatMember.Chat.Title ?? "unknown");
+            return;
+        }
+
+        _ = LeaveUnauthorizedChatAsync(botClient, myChatMember.Chat, cancellationToken);
+    }
+
+    private async Task LeaveUnauthorizedChatAsync(ITelegramBotClient botClient, Chat chat,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            _logger.LogWarning(
+                "Bot is in unauthorized chat {ChatId} ({ChatType}, '{ChatTitle}'); leaving chat",
+                chat.Id, chat.Type, chat.Title ?? "unknown");
+            await botClient.LeaveChat(chat.Id, cancellationToken: cancellationToken);
+        }
+        catch (Exception exception) when (
+            exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(exception,
+                "Failed to leave unauthorized chat {ChatId} ({ChatType})",
+                chat.Id, chat.Type);
         }
     }
 
